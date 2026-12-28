@@ -1,0 +1,159 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% load humanize %}
+
+{% block title %}Tạo Phiếu Xuất Kho - Quản Lý Kho{% endblock %}
+{% block page_title %}Tạo Phiếu Xuất Kho{% endblock %}
+{% block page_breadcrumb %}Quản Lý Kho &rsaquo; Xuất Kho &rsaquo; Tạo mới{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-xl-10">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-box-arrow-up text-warning me-2"></i>Tạo Phiếu Xuất Kho
+                </h5>
+                <a href="{% url 'admin_issue_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill">
+                    <i class="bi bi-arrow-left"></i> Quay lại
+                </a>
+            </div>
+
+            <div class="card-body p-4">
+                <form method="post" id="issueForm">
+                    {% csrf_token %}
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Loại xuất kho</label>
+                            <select name="issue_type" class="form-select">
+                                {% for val, label in issue_types %}
+                                <option value="{{ val }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Người / Bộ phận nhận</label>
+                            <input type="text" name="receiver_name" class="form-control" placeholder="VD: Quầy bán lẻ / Bộ phận đóng gói">
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Ghi chú xuất kho</label>
+                            <input type="text" name="note" class="form-control" placeholder="VD: Xuất hàng theo yêu cầu ngày...">
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered align-middle" id="itemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="min-width: 320px;">Sản phẩm xuất <span class="text-danger">*</span></th>
+                                    <th style="width: 130px;" class="text-center">Số lượng</th>
+                                    <th style="width: 180px;" class="text-end">Đơn giá xuất (VNĐ)</th>
+                                    <th style="width: 180px;" class="text-end">Thành tiền</th>
+                                    <th style="width: 50px;" class="text-center">Xóa</th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemsBody">
+                                <tr class="item-row">
+                                    <td>
+                                        <select name="product_ids[]" class="form-select product-select" required onchange="onProductSelect(this)">
+                                            <option value="">-- Chọn sản phẩm trong kho --</option>
+                                            {% for p in products %}
+                                            <option value="{{ p.id }}" data-price="{{ p.retail_price }}" data-stock="{{ p.stock_quantity }}">
+                                                [{{ p.sku }}] {{ p.name }} (Tồn: {{ p.stock_quantity }}, Giá bán: {{ p.retail_price|intcomma }} đ)
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="quantities[]" class="form-control text-center qty-input" min="1" value="1" required oninput="calculateRow(this)">
+                                    </td>
+                                    <td>
+                                        <input type="number" name="export_prices[]" class="form-control text-end price-input" min="0" step="1000" placeholder="0" required oninput="calculateRow(this)">
+                                    </td>
+                                    <td class="text-end fw-bold text-primary subtotal-cell">0 đ</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="addRow()">
+                            <i class="bi bi-plus-circle me-1"></i> Thêm dòng sản phẩm
+                        </button>
+                        <div class="fs-5 fw-bold">
+                            Tổng giá trị xuất: <span id="grandTotal" class="text-danger">0 đ</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-admin-primary px-4">
+                        <i class="bi bi-check-circle me-1"></i> Lưu Phiếu Xuất Kho
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function formatMoney(n) {
+    return new Intl.NumberFormat('vi-VN').format(Math.round(n)) + ' đ';
+}
+
+function onProductSelect(select) {
+    const opt = select.options[select.selectedIndex];
+    const row = select.closest('tr');
+    const priceInput = row.querySelector('.price-input');
+    const qtyInput = row.querySelector('.qty-input');
+    if (opt && opt.dataset.price) {
+        priceInput.value = opt.dataset.price;
+    }
+    if (opt && opt.dataset.stock) {
+        qtyInput.max = opt.dataset.stock;
+    }
+    calculateRow(select);
+}
+
+function calculateRow(el) {
+    const row = el.closest('tr');
+    const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+    const price = parseFloat(row.querySelector('.price-input').value) || 0;
+    row.querySelector('.subtotal-cell').textContent = formatMoney(qty * price);
+    calculateGrandTotal();
+}
+
+function calculateGrandTotal() {
+    let total = 0;
+    document.querySelectorAll('#itemsBody tr').forEach(row => {
+        const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+        const price = parseFloat(row.querySelector('.price-input').value) || 0;
+        total += qty * price;
+    });
+    document.getElementById('grandTotal').textContent = formatMoney(total);
+}
+
+function addRow() {
+    const tbody = document.getElementById('itemsBody');
+    const firstRow = tbody.querySelector('tr');
+    const newRow = firstRow.cloneNode(true);
+    newRow.querySelector('select').selectedIndex = 0;
+    newRow.querySelector('.qty-input').value = 1;
+    newRow.querySelector('.qty-input').removeAttribute('max');
+    newRow.querySelector('.price-input').value = '';
+    newRow.querySelector('.subtotal-cell').textContent = '0 đ';
+    tbody.appendChild(newRow);
+}
+
+function removeRow(btn) {
+    const tbody = document.getElementById('itemsBody');
+    if (tbody.querySelectorAll('tr').length > 1) {
+        btn.closest('tr').remove();
+        calculateGrandTotal();
+    }
+}
+</script>
+{% endblock %}

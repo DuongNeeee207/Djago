@@ -1,0 +1,91 @@
+{% extends 'admin_panel/base_admin.html' %}
+
+{% block title %}Danh Mục Hàng Hóa - Quản Lý Kho{% endblock %}
+{% block page_title %}Danh Mục Hàng Hóa{% endblock %}
+{% block page_breadcrumb %}Quản Lý Kho &rsaquo; Danh Mục Hàng Hóa{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Form tạo danh mục mới -->
+    <div class="col-12 col-lg-4">
+        <div class="panel-card animate-in p-4">
+            <h6 class="fw-bold mb-3">
+                <span class="icon-header me-2" style="background:#dcfce7;color:#166534;padding:6px 9px;border-radius:8px;">
+                    <i class="bi bi-folder-plus"></i>
+                </span>
+                Tạo Danh Mục Mới
+            </h6>
+            <form method="post" action="{% url 'admin_category_list' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Tên danh mục hàng hóa <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" placeholder="VD: Rau lá, Trái cây nhập khẩu..." required>
+                </div>
+                <button type="submit" class="btn btn-admin-primary w-100">
+                    <i class="bi bi-plus-circle me-1"></i> Thêm Danh Mục
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Danh sách danh mục -->
+    <div class="col-12 col-lg-8">
+        <div class="panel-card animate-in">
+            <div class="card-header-custom">
+                <h6>
+                    <span class="icon-header" style="background:#e0e7ff;color:#4338ca;"><i class="bi bi-tags-fill"></i></span>
+                    Danh Sách Danh Mục ({{ categories|length }})
+                </h6>
+            </div>
+            <div class="table-responsive">
+                <table class="admin-table w-100">
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">ID</th>
+                            <th>Tên danh mục</th>
+                            <th class="text-center" style="width: 130px;">Số sản phẩm</th>
+                            <th class="text-end" style="width: 280px;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cat in categories %}
+                        <tr>
+                            <td><span class="text-muted font-monospace">#{{ cat.id }}</span></td>
+                            <td>
+                                <form method="post" action="{% url 'admin_category_list' %}" class="d-flex gap-2 align-items-center">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="edit">
+                                    <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                    <input type="text" name="name" value="{{ cat.name }}" class="form-control form-control-sm fw-semibold" required>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap" title="Lưu tên mới">
+                                        <i class="bi bi-check2"></i> Lưu
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-light text-dark border px-3 py-1 rounded-pill">{{ cat.product_count }} SP</span>
+                            </td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'admin_category_list' %}" class="d-inline" onsubmit="return confirm('Xóa danh mục {{ cat.name }}?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" {% if cat.product_count > 0 %}disabled title="Không thể xóa vì đang có sản phẩm"{% endif %}>
+                                        <i class="bi bi-trash"></i> Xóa
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-5 text-muted">Chưa có danh mục nào.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

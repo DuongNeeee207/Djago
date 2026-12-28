@@ -461,7 +461,15 @@
             </div>
             <div>
                 <div class="brand-name">FRESHMART</div>
-                <span class="brand-badge" style="background: rgba(22,163,74,0.25); color: #86efac;">ADMIN PANEL</span>
+                {% if is_admin %}
+                <span class="brand-badge" style="background: rgba(239,68,68,0.25); color: #fca5a5;">ADMIN PANEL</span>
+                {% elif is_thukho %}
+                <span class="brand-badge" style="background: rgba(245,158,11,0.25); color: #fcd34d;">THỦ KHO</span>
+                {% elif is_sale %}
+                <span class="brand-badge" style="background: rgba(59,130,246,0.25); color: #93c5fd;">NHÂN VIÊN SALE</span>
+                {% else %}
+                <span class="brand-badge" style="background: rgba(22,163,74,0.25); color: #86efac;">QUẢN TRỊ</span>
+                {% endif %}
             </div>
         </a>
     </div>
@@ -475,7 +483,13 @@
             Dashboard
         </a>
 
+        {% if is_admin or is_thukho %}
         <div class="sidebar-section-label mt-2">Quản Lý Kho</div>
+        <a href="{% url 'admin_category_list' %}"
+           class="sidebar-item {% if 'admin_category' in request.resolver_match.url_name %}active{% endif %}">
+            <span class="icon"><i class="bi bi-tags-fill"></i></span>
+            Danh Mục Hàng Hóa
+        </a>
         <a href="{% url 'admin_product_list' %}"
            class="sidebar-item {% if 'admin_product' in request.resolver_match.url_name %}active{% endif %}">
             <span class="icon"><i class="bi bi-basket2"></i></span>
@@ -486,37 +500,54 @@
             <span class="icon"><i class="bi bi-box-arrow-in-down"></i></span>
             Phiếu Nhập Kho
         </a>
+        <a href="{% url 'admin_issue_list' %}"
+           class="sidebar-item {% if 'admin_issue' in request.resolver_match.url_name %}active{% endif %}">
+            <span class="icon"><i class="bi bi-box-arrow-up"></i></span>
+            Phiếu Xuất Kho
+        </a>
+        {% endif %}
 
-        <div class="sidebar-section-label mt-2">Đơn Hàng</div>
+        {% if is_admin or is_sale %}
+        <div class="sidebar-section-label mt-2">Bán Hàng &amp; Đơn Hàng</div>
+        <a href="{% url 'admin_order_create' %}"
+           class="sidebar-item {% if request.resolver_match.url_name == 'admin_order_create' %}active{% endif %}">
+            <span class="icon"><i class="bi bi-cart-plus-fill"></i></span>
+            Tạo Đơn Hàng
+        </a>
         <a href="{% url 'admin_order_list' %}"
-           class="sidebar-item {% if 'admin_order' in request.resolver_match.url_name %}active{% endif %}">
+           class="sidebar-item {% if request.resolver_match.url_name == 'admin_order_list' or request.resolver_match.url_name == 'admin_order_detail' %}active{% endif %}">
             <span class="icon"><i class="bi bi-receipt-cutoff"></i></span>
             Quản Lý Đơn Hàng
             {% if pending_orders_count and pending_orders_count > 0 %}
             <span class="badge-count">{{ pending_orders_count }}</span>
             {% endif %}
         </a>
+        {% endif %}
 
+        {% if is_admin %}
         <div class="sidebar-section-label mt-2">Hệ Thống</div>
         <a href="{% url 'admin_user_management' %}"
            class="sidebar-item {% if request.resolver_match.url_name == 'admin_user_management' %}active{% endif %}">
             <span class="icon"><i class="bi bi-people-fill"></i></span>
-            Tài Khoản
+            Tài Khoản &amp; Phân Quyền
         </a>
         <a href="{% url 'seed_sample_data' %}" class="sidebar-item">
             <span class="icon"><i class="bi bi-database-fill-add"></i></span>
             Nhập dữ liệu mẫu
         </a>
+        {% endif %}
 
         <div class="sidebar-section-label mt-2">Liên Kết</div>
         <a href="{% url 'home' %}" target="_blank" class="sidebar-item">
             <span class="icon"><i class="bi bi-shop"></i></span>
             Xem trang cửa hàng
         </a>
+        {% if is_admin %}
         <a href="/admin/" target="_blank" class="sidebar-item">
             <span class="icon"><i class="bi bi-gear-fill"></i></span>
             Django Admin
         </a>
+        {% endif %}
     </nav>
 
     <!-- Footer: User Info -->

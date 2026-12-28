@@ -5,11 +5,38 @@
 {% block page_breadcrumb %}Admin Panel &rsaquo; Hệ thống &rsaquo; Phân quyền{% endblock %}
 
 {% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="panel-card p-3 h-100">
+            <div class="fw-bold text-danger mb-1"><i class="bi bi-shield-lock-fill me-1"></i> Admin</div>
+            <small class="text-muted">Toàn quyền hệ thống: Kho, Danh mục, Đơn hàng, Phân quyền, Seed Data.</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="panel-card p-3 h-100">
+            <div class="fw-bold text-warning mb-1"><i class="bi bi-box-seam-fill me-1"></i> Thủ kho (ThuKho)</div>
+            <small class="text-muted">Quản lý xuất / nhập kho, sản phẩm, tạo &amp; sửa danh mục hàng hóa.</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="panel-card p-3 h-100">
+            <div class="fw-bold text-primary mb-1"><i class="bi bi-cart-check-fill me-1"></i> Sale</div>
+            <small class="text-muted">Tạo đơn hàng, xác nhận thanh toán, chuyển trạng thái đơn hàng.</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="panel-card p-3 h-100">
+            <div class="fw-bold text-success mb-1"><i class="bi bi-person-fill me-1"></i> Customer</div>
+            <small class="text-muted">Xem hàng, giỏ hàng, đặt mua hàng và thanh toán đơn cá nhân.</small>
+        </div>
+    </div>
+</div>
+
 <div class="panel-card animate-in">
     <div class="card-header-custom">
         <h6>
             <span class="icon-header" style="background:#ede9fe;color:#6d28d9;"><i class="bi bi-people-fill"></i></span>
-            Phân quyền tài khoản — Chỉ gồm 2 vai trò: Quản trị viên (Admin) và Khách hàng (User)
+            Phân quyền tài khoản — 4 vai trò: Admin, ThuKho, Sale, Customer
         </h6>
         <span class="badge" style="background:#f1f5f9;color:#475569;font-size:.78rem;font-weight:600;padding:6px 12px;border-radius:20px;">
             Tổng {{ users|length }} tài khoản
@@ -23,9 +50,9 @@
                     <th style="width: 70px;">ID</th>
                     <th style="min-width: 170px;">Tài khoản</th>
                     <th style="min-width: 150px;">Họ tên</th>
-                    <th>Liên hệ & Địa chỉ</th>
-                    <th style="width: 180px;">Vai trò hiện tại</th>
-                    <th class="text-center" style="width: 260px;">Chuyển đổi vai trò</th>
+                    <th>Liên hệ &amp; Địa chỉ</th>
+                    <th style="width: 210px;">Vai trò hiện tại</th>
+                    <th class="text-center" style="width: 280px;">Chuyển đổi vai trò</th>
                 </tr>
             </thead>
             <tbody>
@@ -50,9 +77,17 @@
                             <span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:6px 12px;border-radius:20px;font-size:.78rem;">
                                 <i class="bi bi-shield-lock-fill me-1"></i> Quản trị viên (Admin)
                             </span>
+                        {% elif u.profile.role == 'THUKHO' %}
+                            <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:6px 12px;border-radius:20px;font-size:.78rem;">
+                                <i class="bi bi-box-seam-fill me-1"></i> Thủ kho (ThuKho)
+                            </span>
+                        {% elif u.profile.role == 'SALE' %}
+                            <span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:6px 12px;border-radius:20px;font-size:.78rem;">
+                                <i class="bi bi-cart-check-fill me-1"></i> Nhân viên Sale
+                            </span>
                         {% else %}
                             <span class="badge" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:6px 12px;border-radius:20px;font-size:.78rem;">
-                                <i class="bi bi-person-fill me-1"></i> Khách hàng (User)
+                                <i class="bi bi-person-fill me-1"></i> Khách hàng (Customer)
                             </span>
                         {% endif %}
                     </td>
@@ -60,8 +95,10 @@
                         <form method="post" action="{% url 'admin_user_management' %}" class="d-flex gap-2 justify-content-center align-items-center">
                             {% csrf_token %}
                             <input type="hidden" name="user_id" value="{{ u.id }}">
-                            <select name="role" class="form-select form-select-sm" style="width: 160px; font-size:.8rem; border-radius:8px;">
-                                <option value="USER" {% if u.profile.role == 'USER' and not u.is_superuser %}selected{% endif %}>Khách hàng (User)</option>
+                            <select name="role" class="form-select form-select-sm" style="width: 190px; font-size:.8rem; border-radius:8px;">
+                                <option value="CUSTOMER" {% if u.profile.role == 'CUSTOMER' or u.profile.role == 'USER' %}{% if not u.is_superuser %}selected{% endif %}{% endif %}>Khách hàng (Customer)</option>
+                                <option value="SALE" {% if u.profile.role == 'SALE' and not u.is_superuser %}selected{% endif %}>Nhân viên Sale</option>
+                                <option value="THUKHO" {% if u.profile.role == 'THUKHO' and not u.is_superuser %}selected{% endif %}>Thủ kho (ThuKho)</option>
                                 <option value="ADMIN" {% if u.profile.role == 'ADMIN' or u.is_superuser %}selected{% endif %}>Quản trị viên (Admin)</option>
                             </select>
                             <button type="submit" class="btn btn-sm btn-admin-primary" style="padding:4px 12px; font-size:.78rem;" title="Cập nhật quyền">

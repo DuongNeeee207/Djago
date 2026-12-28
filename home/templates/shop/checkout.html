@@ -49,13 +49,27 @@
                                       placeholder="VD: Giao trước 11h trưa để kịp nấu cơm, chọn giúp quả vừa chín tới..."></textarea>
                         </div>
 
-                        <div class="d-flex align-items-center gap-3 mb-4" style="background:#f0fdf4;padding:16px 20px;border-radius:14px;border:1px solid #bbf7d0;">
-                            <div style="width:42px;height:42px;background:#d1fae5;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="bi bi-cash-coin" style="font-size:18px;color:#059669;"></i>
-                            </div>
-                            <div>
-                                <strong style="font-size:.85rem;color:#065f46;display:block;">Thanh toán: COD (Tiền mặt khi nhận hàng)</strong>
-                                <span style="font-size:.72rem;color:#047857;">Quý khách được kiểm tra rau củ quả tươi sạch trước khi thanh toán.</span>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold" style="font-size:.85rem;">Phương thức thanh toán</label>
+                            <div class="row g-2">
+                                <div class="col-12 col-sm-6">
+                                    <label class="d-flex align-items-center gap-2 p-3 rounded-3 border w-100" style="cursor:pointer;background:#f0fdf4;border-color:#bbf7d0 !important;">
+                                        <input type="radio" name="payment_method" value="COD" checked class="form-check-input mt-0">
+                                        <div>
+                                            <strong style="font-size:.83rem;color:#065f46;display:block;">Tiền mặt (COD)</strong>
+                                            <span style="font-size:.72rem;color:#047857;">Thanh toán khi nhận hàng</span>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="d-flex align-items-center gap-2 p-3 rounded-3 border w-100" style="cursor:pointer;background:#eff6ff;border-color:#bfdbfe !important;">
+                                        <input type="radio" name="payment_method" value="TRANSFER" class="form-check-input mt-0">
+                                        <div>
+                                            <strong style="font-size:.83rem;color:#1e40af;display:block;">Chuyển khoản / QR</strong>
+                                            <span style="font-size:.72rem;color:#1d4ed8;">Thanh toán online nhanh chóng</span>
+                                        </div>
+                                    </label>
+                                </div>
                             </div>
                         </div>
 

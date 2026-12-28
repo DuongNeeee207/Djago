@@ -2,7 +2,8 @@ from django.contrib import admin
 from .models import (
     Brand, PhoneModel, Category, Supplier,
     Product, StockReceipt, StockReceiptItem,
-    Order, OrderItem
+    StockIssue, StockIssueItem,
+    Order, OrderItem, UserProfile
 )
 
 @admin.register(Brand)
@@ -45,6 +46,17 @@ class StockReceiptAdmin(admin.ModelAdmin):
     search_fields = ('receipt_code', 'supplier__name')
     list_filter = ('created_at',)
 
+class StockIssueItemInline(admin.TabularInline):
+    model = StockIssueItem
+    extra = 1
+
+@admin.register(StockIssue)
+class StockIssueAdmin(admin.ModelAdmin):
+    list_display = ('issue_code', 'issue_type', 'receiver_name', 'created_at', 'total_amount', 'created_by')
+    inlines = [StockIssueItemInline]
+    search_fields = ('issue_code', 'receiver_name')
+    list_filter = ('issue_type', 'created_at')
+
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
@@ -52,13 +64,11 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('order_code', 'customer_name', 'customer_phone', 'created_at', 'total_amount', 'profit')
+    list_display = ('order_code', 'customer_name', 'customer_phone', 'status', 'payment_status', 'payment_method', 'created_at', 'total_amount', 'profit')
     inlines = [OrderItemInline]
     search_fields = ('order_code', 'customer_name', 'customer_phone')
-    list_filter = ('created_at',)
+    list_filter = ('status', 'payment_status', 'payment_method', 'created_at')
     readonly_fields = ('total_amount', 'total_cost', 'profit', 'created_at')
-
-from .models import UserProfile
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):

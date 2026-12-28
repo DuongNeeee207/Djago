@@ -97,6 +97,7 @@
                     
                     <form method="post">
                         {% csrf_token %}
+                        <input type="hidden" name="action" value="update_status">
                         <div class="mb-3">
                             <label class="form-label small fw-semibold text-muted">Chuyển trạng thái đơn sang:</label>
                             <select name="status" class="form-select">
@@ -108,7 +109,49 @@
                             </select>
                         </div>
                         <button type="submit" class="btn btn-primary w-100 py-2 rounded-pill fw-semibold">
-                            <i class="bi bi-check2-circle me-1"></i> Lưu Cập Nhật
+                            <i class="bi bi-check2-circle me-1"></i> Lưu Cập Nhật Trạng Thái
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Box thanh toán đơn hàng (Sale / Admin) -->
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4 border-top border-success border-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-credit-card-2-front text-success me-1"></i> Thanh Toán Đơn Hàng</h6>
+                        {% if order.payment_status == 'PAID' %}
+                            <span class="badge bg-success rounded-pill px-3 py-1">Đã thanh toán</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark rounded-pill px-3 py-1">Chưa thanh toán</span>
+                        {% endif %}
+                    </div>
+
+                    {% if order.paid_at %}
+                    <div class="small text-muted mb-3">
+                        <i class="bi bi-clock-history me-1"></i> Thanh toán lúc: {{ order.paid_at|date:"d/m/Y H:i" }}
+                    </div>
+                    {% endif %}
+
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_payment">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold text-muted">Phương thức thanh toán:</label>
+                            <select name="payment_method" class="form-select form-select-sm">
+                                {% for val, label in payment_methods %}
+                                <option value="{{ val }}" {% if order.payment_method == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-muted">Trạng thái thanh toán:</label>
+                            <select name="payment_status" class="form-select form-select-sm">
+                                {% for val, label in payment_statuses %}
+                                <option value="{{ val }}" {% if order.payment_status == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100 py-2 rounded-pill fw-semibold">
+                            <i class="bi bi-cash-coin me-1"></i> Cập Nhật Thanh Toán
                         </button>
                     </form>
                 </div>

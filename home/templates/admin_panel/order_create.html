@@ -1,0 +1,194 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% load humanize %}
+
+{% block title %}Tạo Đơn Hàng - Sale / Admin{% endblock %}
+{% block page_title %}Tạo Đơn Hàng Mới{% endblock %}
+{% block page_breadcrumb %}Bán Hàng &rsaquo; Tạo Đơn Hàng{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-xl-10">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-cart-plus-fill text-primary me-2"></i>Tạo Đơn Hàng Bán Lẻ (Sale / Admin)
+                </h5>
+                <a href="{% url 'admin_order_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill">
+                    <i class="bi bi-arrow-left"></i> Danh sách đơn
+                </a>
+            </div>
+
+            <div class="card-body p-4">
+                <form method="post" id="orderCreateForm">
+                    {% csrf_token %}
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Chọn tài khoản khách (tùy chọn)</label>
+                            <select name="customer_user" id="customerSelect" class="form-select" onchange="onCustomerSelect(this)">
+                                <option value="">-- Khách mua lẻ / Nhập tay --</option>
+                                {% for c in customers %}
+                                <option value="{{ c.id }}"
+                                        data-name="{{ c.first_name|default:c.username }}"
+                                        data-phone="{{ c.profile.phone|default:'' }}"
+                                        data-address="{{ c.profile.address|default:'' }}">
+                                    {{ c.username }} {% if c.first_name %}({{ c.first_name }}){% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Tên khách hàng <span class="text-danger">*</span></label>
+                            <input type="text" name="customer_name" id="customerName" class="form-control" value="Khách lẻ" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold">Số điện thoại</label>
+                            <input type="text" name="customer_phone" id="customerPhone" class="form-control" placeholder="09xx...">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Địa chỉ giao hàng</label>
+                            <input type="text" name="shipping_address" id="customerAddress" class="form-control" placeholder="Mua tại quầy hoặc nhập địa chỉ...">
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <label class="form-label fw-semibold">Phương thức thanh toán</label>
+                            <select name="payment_method" class="form-select">
+                                {% for val, label in payment_methods %}
+                                <option value="{{ val }}" {% if val == 'CASH' %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3 d-flex align-items-end">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="mark_paid" id="markPaid" checked>
+                                <label class="form-check-label fw-semibold text-success" for="markPaid">
+                                    Đã thanh toán ngay
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Ghi chú đơn hàng</label>
+                            <input type="text" name="note" class="form-control" placeholder="Ghi chú thêm (nếu có)...">
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="min-width: 320px;">Sản phẩm <span class="text-danger">*</span></th>
+                                    <th style="width: 140px;" class="text-center">Số lượng</th>
+                                    <th style="width: 170px;" class="text-end">Đơn giá</th>
+                                    <th style="width: 170px;" class="text-end">Thành tiền</th>
+                                    <th style="width: 50px;" class="text-center">Xóa</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orderItemsBody">
+                                <tr>
+                                    <td>
+                                        <select name="product_ids[]" class="form-select" required onchange="onProductChange(this)">
+                                            <option value="">-- Chọn sản phẩm --</option>
+                                            {% for p in products %}
+                                            <option value="{{ p.id }}" data-price="{{ p.retail_price }}" data-stock="{{ p.stock_quantity }}">
+                                                [{{ p.sku }}] {{ p.name }} (Tồn: {{ p.stock_quantity }} - {{ p.retail_price|intcomma }} đ)
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="quantities[]" class="form-control text-center qty-input" min="1" value="1" required oninput="recalcOrderRow(this)">
+                                    </td>
+                                    <td class="text-end unit-price-cell text-muted">0 đ</td>
+                                    <td class="text-end fw-bold text-primary subtotal-cell">0 đ</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeOrderRow(this)"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="addOrderRow()">
+                            <i class="bi bi-plus-circle me-1"></i> Thêm sản phẩm
+                        </button>
+                        <div class="fs-5 fw-bold">
+                            Tổng tiền đơn hàng: <span id="orderGrandTotal" class="text-primary">0 đ</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-admin-primary px-4">
+                        <i class="bi bi-check2-circle me-1"></i> Tạo Đơn Hàng
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function formatVND(n) {
+    return new Intl.NumberFormat('vi-VN').format(Math.round(n)) + ' đ';
+}
+
+function onCustomerSelect(select) {
+    const opt = select.options[select.selectedIndex];
+    if (opt && opt.value) {
+        document.getElementById('customerName').value = opt.dataset.name || 'Khách lẻ';
+        document.getElementById('customerPhone').value = opt.dataset.phone || '';
+        document.getElementById('customerAddress').value = opt.dataset.address || '';
+    }
+}
+
+function onProductChange(select) {
+    const row = select.closest('tr');
+    const opt = select.options[select.selectedIndex];
+    const price = opt && opt.dataset.price ? parseFloat(opt.dataset.price) : 0;
+    const stock = opt && opt.dataset.stock ? parseInt(opt.dataset.stock) : 9999;
+    row.dataset.price = price;
+    row.querySelector('.unit-price-cell').textContent = formatVND(price);
+    row.querySelector('.qty-input').max = stock;
+    recalcOrderRow(select);
+}
+
+function recalcOrderRow(el) {
+    const row = el.closest('tr');
+    const price = parseFloat(row.dataset.price) || 0;
+    const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+    row.querySelector('.subtotal-cell').textContent = formatVND(price * qty);
+    recalcOrderTotal();
+}
+
+function recalcOrderTotal() {
+    let total = 0;
+    document.querySelectorAll('#orderItemsBody tr').forEach(row => {
+        const price = parseFloat(row.dataset.price) || 0;
+        const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+        total += price * qty;
+    });
+    document.getElementById('orderGrandTotal').textContent = formatVND(total);
+}
+
+function addOrderRow() {
+    const tbody = document.getElementById('orderItemsBody');
+    const first = tbody.querySelector('tr');
+    const clone = first.cloneNode(true);
+    clone.dataset.price = 0;
+    clone.querySelector('select').selectedIndex = 0;
+    clone.querySelector('.qty-input').value = 1;
+    clone.querySelector('.qty-input').removeAttribute('max');
+    clone.querySelector('.unit-price-cell').textContent = '0 đ';
+    clone.querySelector('.subtotal-cell').textContent = '0 đ';
+    tbody.appendChild(clone);
+}
+
+function removeOrderRow(btn) {
+    const tbody = document.getElementById('orderItemsBody');
+    if (tbody.querySelectorAll('tr').length > 1) {
+        btn.closest('tr').remove();
+        recalcOrderTotal();
+    }
+}
+</script>
+{% endblock %}

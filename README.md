@@ -252,8 +252,11 @@ cd Djago
 pip install -r requirements.txt
 ```
 
-### 5. Cập nhật cơ sở dữ liệu (Migration)
-Dự án đã có sẵn các migration chuẩn hóa nghiệp vụ rau củ quả. Chạy lệnh migrate để đồng bộ vào cơ sở dữ liệu:
+### 5. Cấu hình Supabase (PostgreSQL) & Cập nhật cơ sở dữ liệu
+- Sao chép file `.env.example` thành `.env`:
+  - Điền `DATABASE_URL` từ **Supabase Dashboard → Project Settings → Database → Connection string (URI)**.
+  - *(Nếu để trống `DATABASE_URL`, hệ thống sẽ tự động dùng `db.sqlite3` cục bộ).*
+- Chạy lệnh migrate để đồng bộ toàn bộ bảng vào Supabase / SQLite:
 ```bash
 python manage.py migrate
 ```
@@ -303,22 +306,24 @@ Khách hàng có thể trải nghiệm mua sắm trực tuyến không cần đ�
 | **Đăng nhập** | `/login/` | Đăng nhập vào hệ thống |
 | **Đăng xuất** | `/logout/` | Đăng xuất tài khoản an toàn |
 
-### 2. Dành cho Quản trị viên (Admin)
-Quản trị viên sau khi đăng nhập tài khoản có quyền `ADMIN` sẽ có toàn quyền truy cập bộ công cụ quản lý:
+### 2. Phân quyền Quản trị (Admin / ThuKho / Sale)
+- **Admin (`ADMIN`)**: Toàn quyền trên toàn bộ hệ thống (Dashboard, Kho, Danh mục, Đơn hàng, Phân quyền tài khoản, Seed Data).
+- **Thủ kho (`THUKHO`)**: Quản lý danh mục hàng hóa (`/manage/categories/`), sản phẩm (`/manage/products/`), phiếu nhập kho (`/manage/receipts/`) và phiếu xuất kho (`/manage/issues/`).
+- **Sale (`SALE`)**: Tạo đơn hàng (`/manage/orders/create/`), thanh toán đơn hàng (`/manage/orders/<id>/pay/`) và chuyển trạng thái đơn hàng (`/manage/orders/`).
+- **Customer (`CUSTOMER`)**: Xem hàng, giỏ hàng, đặt mua hàng, chọn phương thức thanh toán và thanh toán đơn cá nhân (`/my-orders/<id>/pay/`).
 
-| Chức năng | Đường dẫn (URL) | Mô tả chi tiết |
+| Chức năng | Đường dẫn (URL) | Quyền truy cập |
 | :--- | :--- | :--- |
-| **Bàn làm việc Quản trị** | `/manage/` | Dashboard tổng hợp doanh thu, lãi gộp, tồn kho & đơn mới |
-| **Kho rau củ quả** | `/manage/products/` | Danh sách kho sản phẩm, lọc hàng hết/sắp hết |
-| **Thêm mới sản phẩm** | `/manage/products/create/` | Nhập thông tin, giá vốn, giá bán, vị trí kệ của sản phẩm |
-| **Chỉnh sửa sản phẩm** | `/manage/products/<id>/edit/`| Điều chỉnh thông tin sản phẩm và liên kết giống loại |
-| **Quản lý đơn hàng** | `/manage/orders/` | Danh sách đơn hàng từ khách, tổng doanh thu & tổng lợi nhuận |
-| **Chi tiết & Duyệt đơn** | `/manage/orders/<id>/` | Xem đơn, duyệt chuyển trạng thái (tự động xử lý kho) |
-| **Quản lý nhập kho** | `/manage/receipts/` | Xem danh sách các phiếu nhập hàng từ nhà cung cấp |
-| **Lập phiếu nhập kho** | `/manage/receipts/create/` | Nhập hàng nhiều món, tự động tính giá vốn bình quân |
-| **Phân quyền người dùng** | `/manage/users/` | Quản lý danh sách tài khoản, chuyển quyền Quản trị / Khách |
-| **Khởi tạo dữ liệu mẫu** | `/manage/seed-data/` | Nạp nhanh dữ liệu rau củ quả mẫu |
-| **Django Admin** | `/admin/` | Trang quản trị hệ thống mở rộng của Django |
+| **Bàn làm việc Quản trị** | `/manage/` | Admin, ThuKho, Sale |
+| **Danh mục hàng hóa** | `/manage/categories/` | Admin, ThuKho |
+| **Kho rau củ quả** | `/manage/products/` | Admin, ThuKho |
+| **Quản lý nhập kho** | `/manage/receipts/` | Admin, ThuKho |
+| **Quản lý xuất kho** | `/manage/issues/` | Admin, ThuKho |
+| **Tạo đơn hàng mới** | `/manage/orders/create/` | Admin, Sale |
+| **Quản lý & thanh toán đơn** | `/manage/orders/` | Admin, Sale |
+| **Phân quyền người dùng** | `/manage/users/` | Admin |
+| **Khởi tạo dữ liệu mẫu** | `/manage/seed-data/` | Admin |
+| **Django Admin** | `/admin/` | Admin |
 
 ---
 
@@ -357,7 +362,7 @@ erDiagram
    - Mã đơn, tài khoản đặt hàng, thông tin người nhận (tên, số điện thoại, địa chỉ), trạng thái đơn hàng.
    - Tự động tính toán: Tổng tiền thanh toán (`total_amount`), Tổng giá vốn (`total_cost`) và **Lợi nhuận gộp** (`profit = total_amount - total_cost`).
 8. **`UserProfile` (Hồ sơ người dùng):**
-   - Mở rộng từ `django.contrib.auth.models.User`, định danh vai trò `ADMIN` hoặc `USER`, lưu trữ số điện thoại và địa chỉ mặc định.
+   - Mở rộng từ `django.contrib.auth.models.User`, định danh 4 vai trò `ADMIN`, `THUKHO`, `SALE`, `CUSTOMER`, lưu trữ số điện thoại và địa chỉ mặc định.
 
 ---
 

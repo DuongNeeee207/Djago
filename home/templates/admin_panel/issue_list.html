@@ -1,0 +1,87 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% load humanize %}
+
+{% block title %}Xuất Kho Hàng - Quản Lý Kho{% endblock %}
+{% block page_title %}Phiếu Xuất Kho{% endblock %}
+{% block page_breadcrumb %}Quản Lý Kho &rsaquo; Xuất kho{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'admin_issue_create' %}" class="btn-admin-primary d-flex align-items-center gap-2">
+    <i class="bi bi-plus-lg"></i> Tạo phiếu xuất mới
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel-card animate-in">
+    <div class="card-header-custom">
+        <h6>
+            <span class="icon-header" style="background:#fef3c7;color:#d97706;"><i class="bi bi-box-arrow-up"></i></span>
+            Lịch sử xuất kho — tự động khấu trừ tồn kho sản phẩm
+        </h6>
+        <span class="badge" style="background:#fffbeb;color:#b45309;font-size:.78rem;font-weight:600;padding:6px 12px;border-radius:20px;">
+            Tổng {{ issues|length }} phiếu xuất
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="admin-table w-100">
+            <thead>
+                <tr>
+                    <th style="width: 140px;">Mã phiếu</th>
+                    <th style="width: 130px;">Thời gian</th>
+                    <th style="width: 170px;">Loại xuất kho</th>
+                    <th>Người / Bộ phận nhận</th>
+                    <th class="text-center" style="width: 120px;">Số mặt hàng</th>
+                    <th class="text-end" style="width: 160px;">Tổng giá trị xuất</th>
+                    <th>Người lập phiếu</th>
+                    <th>Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in issues %}
+                <tr>
+                    <td>
+                        <span class="badge font-monospace" style="background:#f1f5f9;color:#d97706;font-size:.82rem;padding:4px 8px;">
+                            {{ i.issue_code }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="fw-semibold text-dark" style="font-size:.85rem;">{{ i.created_at|date:"d/m/Y" }}</div>
+                        <div class="text-muted" style="font-size:.75rem;">{{ i.created_at|date:"H:i" }}</div>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border" style="font-size:.76rem;">
+                            {{ i.get_issue_type_display }}
+                        </span>
+                    </td>
+                    <td class="fw-semibold text-dark">{{ i.receiver_name|default:"--" }}</td>
+                    <td class="text-center">
+                        <span class="badge" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;font-size:.78rem;padding:4px 10px;">
+                            {{ i.items.count }} mặt hàng
+                        </span>
+                    </td>
+                    <td class="text-end fw-bold" style="color:#dc2626;font-size:.9rem;">
+                        {{ i.total_amount|intcomma }} đ
+                    </td>
+                    <td>
+                        <span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:.75rem;">
+                            {{ i.created_by.username|default:"Admin" }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="text-muted small">{{ i.note|default:"--" }}</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2 opacity-25"></i>
+                        Chưa có phiếu xuất kho nào.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -68,46 +68,6 @@
                     </div>
                 </form>
 
-                <!-- DEMO ACCOUNTS 1-CLICK SELECTOR -->
-                <div class="mt-4 pt-3 border-top">
-                    <div class="d-flex align-items-center gap-1 mb-2">
-                        <i class="bi bi-lightning-charge-fill text-warning"></i>
-                        <span class="fw-bold small text-dark">Nạp nhanh tài khoản thử nghiệm (1-Click):</span>
-                    </div>
-                    
-                    <div class="row g-2">
-                        <!-- Admin Quick Login -->
-                        <div class="col-12 col-sm-6">
-                            <button type="button" onclick="fillAccount('admin', 'admin123')" 
-                                    class="btn w-100 p-2 text-start rounded-3 border transition-all h-100"
-                                    style="background: #faf5ff; border-color: #d8b4fe !important;">
-                                <div class="d-flex align-items-center gap-2 mb-1">
-                                    <span class="badge" style="background: #7e22ce; color: white; font-size: 10px;">👑 ADMIN</span>
-                                    <small class="fw-bold text-dark">admin</small>
-                                </div>
-                                <div class="text-muted" style="font-size: 11px; line-height: 1.3;">
-                                    Quản lý kho, nhập hàng, giá vốn, duyệt đơn
-                                </div>
-                            </button>
-                        </div>
-
-                        <!-- User Quick Login -->
-                        <div class="col-12 col-sm-6">
-                            <button type="button" onclick="fillAccount('khachhang', 'khachhang123')" 
-                                    class="btn w-100 p-2 text-start rounded-3 border transition-all h-100"
-                                    style="background: #f0fdf4; border-color: #86efac !important;">
-                                <div class="d-flex align-items-center gap-2 mb-1">
-                                    <span class="badge" style="background: #16a34a; color: white; font-size: 10px;">🛒 KHÁCH</span>
-                                    <small class="fw-bold text-dark">khachhang</small>
-                                </div>
-                                <div class="text-muted" style="font-size: 11px; line-height: 1.3;">
-                                    Xem sản phẩm, thêm giỏ, đặt mua rau củ quả
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
             </div>
 
         </div>
@@ -116,18 +76,6 @@
 </div>
 
 <script>
-function fillAccount(username, password) {
-    document.getElementById('usernameInput').value = username;
-    document.getElementById('passwordInput').value = password;
-    
-    // Highlight effect
-    const btn = event.currentTarget;
-    btn.style.transform = 'scale(0.97)';
-    setTimeout(() => {
-        btn.style.transform = 'none';
-    }, 150);
-}
-
 function togglePassword() {
     const pwd = document.getElementById('passwordInput');
     const icon = document.getElementById('toggleIcon');

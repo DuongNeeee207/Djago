@@ -516,12 +516,12 @@
                     <a href="{% url 'compatibility_search' %}" class="shop-nav-link {% if request.resolver_match.url_name == 'compatibility_search' %}active{% endif %}">
                         <i class="bi bi-search me-1"></i> Tìm theo xuất xứ
                     </a>
-                    {% if request.user.is_authenticated and not is_admin %}
+                    {% if request.user.is_authenticated and not is_staff_role %}
                     <a href="{% url 'my_orders' %}" class="shop-nav-link {% if 'my_order' in request.resolver_match.url_name %}active{% endif %}">
                         <i class="bi bi-box2 me-1"></i> Đơn mua của tôi
                     </a>
                     {% endif %}
-                    {% if is_admin %}
+                    {% if is_staff_role %}
                     <a href="{% url 'admin_dashboard' %}" class="shop-nav-link" style="color:#ef4444;background:rgba(239,68,68,0.06);">
                         <i class="bi bi-speedometer2 me-1"></i> Quản Trị
                     </a>
@@ -549,15 +549,19 @@
                         <li class="px-3 py-2 border-bottom">
                             <div class="fw-bold small">{{ request.user.username }}</div>
                             {% if is_admin %}
-                            <span class="badge" style="background:#fee2e2;color:#dc2626;font-size:9px;">Quản trị viên</span>
+                            <span class="badge" style="background:#fee2e2;color:#dc2626;font-size:9px;">Quản trị viên (Admin)</span>
+                            {% elif is_thukho %}
+                            <span class="badge" style="background:#fef3c7;color:#b45309;font-size:9px;">Thủ kho (ThuKho)</span>
+                            {% elif is_sale %}
+                            <span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:9px;">Nhân viên Sale</span>
                             {% else %}
-                            <span class="badge" style="background:#dcfce7;color:#166534;font-size:9px;">Khách hàng</span>
+                            <span class="badge" style="background:#dcfce7;color:#166534;font-size:9px;">Khách hàng (Customer)</span>
                             {% endif %}
                         </li>
-                        {% if not is_admin %}
+                        {% if not is_staff_role %}
                         <li><a class="dropdown-item py-2" href="{% url 'my_orders' %}"><i class="bi bi-box2 me-2"></i> Đơn mua của tôi</a></li>
                         {% endif %}
-                        {% if is_admin %}
+                        {% if is_staff_role %}
                         <li><a class="dropdown-item py-2" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2 me-2"></i> Trang quản trị</a></li>
                         {% endif %}
                         <li><hr class="dropdown-divider"></li>
@@ -592,12 +596,12 @@
             <a href="{% url 'compatibility_search' %}" class="shop-nav-link">
                 <i class="bi bi-search me-2"></i> Tìm theo xuất xứ
             </a>
-            {% if request.user.is_authenticated and not is_admin %}
+            {% if request.user.is_authenticated and not is_staff_role %}
             <a href="{% url 'my_orders' %}" class="shop-nav-link">
                 <i class="bi bi-box2 me-2"></i> Đơn mua của tôi
             </a>
             {% endif %}
-            {% if is_admin %}
+            {% if is_staff_role %}
             <a href="{% url 'admin_dashboard' %}" class="shop-nav-link text-danger">
                 <i class="bi bi-speedometer2 me-2"></i> Trang Quản Trị
             </a>

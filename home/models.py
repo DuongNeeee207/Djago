@@ -138,6 +138,47 @@ class StockReceiptItem(models.Model):
         return self.quantity * self.import_price
 
 
+# 6b. Phiếu xuất kho (Dành cho Thủ kho & Admin)
+class StockIssue(models.Model):
+    ISSUE_TYPE_CHOICES = [
+        ('SALE', 'Xuất bán hàng'),
+        ('DAMAGED', 'Xuất hủy / Hư hỏng'),
+        ('INTERNAL', 'Xuất sử dụng nội bộ'),
+        ('OTHER', 'Xuất khác'),
+    ]
+
+    issue_code = models.CharField(max_length=50, unique=True, verbose_name="Mã phiếu xuất")
+    issue_type = models.CharField(max_length=20, choices=ISSUE_TYPE_CHOICES, default='SALE', verbose_name="Loại xuất kho")
+    receiver_name = models.CharField(max_length=150, blank=True, verbose_name="Người / Bộ phận nhận")
+    created_at = models.DateTimeField(default=timezone.now, verbose_name="Thời gian xuất")
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Người lập phiếu")
+    total_amount = models.DecimalField(max_digits=14, decimal_places=0, default=0, verbose_name="Tổng giá trị xuất (VNĐ)")
+    note = models.TextField(blank=True, verbose_name="Ghi chú xuất kho")
+
+    class Meta:
+        verbose_name = "Phiếu xuất kho"
+        verbose_name_plural = "Phiếu xuất kho"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.issue_code
+
+
+class StockIssueItem(models.Model):
+    issue = models.ForeignKey(StockIssue, on_delete=models.CASCADE, related_name="items", verbose_name="Phiếu xuất")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="issue_items", verbose_name="Sản phẩm")
+    quantity = models.PositiveIntegerField(verbose_name="Số lượng xuất")
+    export_price = models.DecimalField(max_digits=12, decimal_places=0, verbose_name="Đơn giá xuất (VNĐ)")
+
+    class Meta:
+        verbose_name = "Chi tiết xuất kho"
+        verbose_name_plural = "Chi tiết xuất kho"
+
+    @property
+    def subtotal(self):
+        return self.quantity * self.export_price
+
+
 # 7. Đơn đặt hàng / Bán lẻ
 class Order(models.Model):
     STATUS_CHOICES = [
@@ -148,12 +189,26 @@ class Order(models.Model):
         ('CANCELLED', 'Đã hủy đơn'),
     ]
 
+    PAYMENT_METHOD_CHOICES = [
+        ('COD', 'Thanh toán khi nhận hàng (COD)'),
+        ('CASH', 'Tiền mặt tại quầy'),
+        ('TRANSFER', 'Chuyển khoản ngân hàng / QR'),
+    ]
+
+    PAYMENT_STATUS_CHOICES = [
+        ('UNPAID', 'Chưa thanh toán'),
+        ('PAID', 'Đã thanh toán'),
+    ]
+
     order_code = models.CharField(max_length=50, unique=True, verbose_name="Mã đơn hàng")
     customer_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="customer_orders", verbose_name="Tài khoản đặt hàng")
     customer_name = models.CharField(max_length=100, default="Khách lẻ", verbose_name="Tên người nhận")
     customer_phone = models.CharField(max_length=20, blank=True, verbose_name="Số điện thoại")
     shipping_address = models.CharField(max_length=255, blank=True, verbose_name="Địa chỉ giao hàng")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING', verbose_name="Trạng thái đơn")
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES, default='COD', verbose_name="Phương thức thanh toán")
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='UNPAID', verbose_name="Trạng thái thanh toán")
+    paid_at = models.DateTimeField(null=True, blank=True, verbose_name="Thời gian thanh toán")
     created_at = models.DateTimeField(default=timezone.now, verbose_name="Thời gian đặt")
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="processed_orders", verbose_name="Nhân viên xử lý")
     total_amount = models.DecimalField(max_digits=14, decimal_places=0, default=0, verbose_name="Tổng tiền đơn hàng (VNĐ)")
@@ -198,15 +253,17 @@ class OrderItem(models.Model):
         return (self.unit_price - self.unit_cost) * self.quantity
 
 
-# 8. Phân quyền người dùng (Chỉ có ADMIN và USER)
+# 8. Phân quyền người dùng (4 roles: ADMIN, THUKHO, SALE, CUSTOMER)
 class UserProfile(models.Model):
     ROLE_CHOICES = [
         ('ADMIN', 'Quản trị viên (Admin)'),
-        ('USER', 'Khách hàng (User)'),
+        ('THUKHO', 'Thủ kho (ThuKho)'),
+        ('SALE', 'Nhân viên bán hàng (Sale)'),
+        ('CUSTOMER', 'Khách hàng (Customer)'),
     ]
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='USER', verbose_name="Vai trò")
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='CUSTOMER', verbose_name="Vai trò")
     phone = models.CharField(max_length=20, blank=True, verbose_name="Số điện thoại")
     address = models.CharField(max_length=255, blank=True, verbose_name="Địa chỉ mặc định")
 
@@ -221,6 +278,22 @@ class UserProfile(models.Model):
     def is_admin(self):
         return self.role == 'ADMIN' or self.user.is_superuser
 
+    @property
+    def is_thukho(self):
+        return self.role == 'THUKHO'
+
+    @property
+    def is_sale(self):
+        return self.role == 'SALE'
+
+    @property
+    def is_customer(self):
+        return self.role in ('CUSTOMER', 'USER') and not self.user.is_superuser
+
+    @property
+    def is_staff_role(self):
+        return self.is_admin or self.is_thukho or self.is_sale
+
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -228,9 +301,9 @@ from django.dispatch import receiver
 @receiver(post_save, sender=User)
 def create_or_update_user_profile(sender, instance, created, **kwargs):
     if created:
-        role = 'ADMIN' if instance.is_superuser else 'USER'
+        role = 'ADMIN' if instance.is_superuser else 'CUSTOMER'
         UserProfile.objects.get_or_create(user=instance, defaults={'role': role})
     else:
         if not hasattr(instance, 'profile'):
-            role = 'ADMIN' if instance.is_superuser else 'USER'
+            role = 'ADMIN' if instance.is_superuser else 'CUSTOMER'
             UserProfile.objects.get_or_create(user=instance, defaults={'role': role})

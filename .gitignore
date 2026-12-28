@@ -27,3 +27,4 @@ Thumbs.db
 
 # Static & Media collected (if needed)
 # local_settings.py
+.env

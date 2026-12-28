@@ -6,9 +6,15 @@
 {% block page_breadcrumb %}Admin Panel &rsaquo; Dashboard{% endblock %}
 
 {% block topbar_actions %}
+{% if is_admin or is_thukho %}
 <a href="{% url 'admin_product_create' %}" class="btn-admin-primary d-none d-sm-flex align-items-center gap-2">
     <i class="bi bi-plus-lg"></i> Thêm nông sản
 </a>
+{% elif is_sale %}
+<a href="{% url 'admin_order_create' %}" class="btn-admin-primary d-none d-sm-flex align-items-center gap-2">
+    <i class="bi bi-cart-plus"></i> Tạo đơn hàng
+</a>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -60,6 +66,18 @@
     <div class="col-12">
         <div class="panel-card p-3">
             <div class="row g-2">
+                {% if is_admin or is_thukho %}
+                <div class="col-6 col-md-3">
+                    <a href="{% url 'admin_category_list' %}" class="quick-tile">
+                        <div class="tile-icon" style="background:#dcfce7;">
+                            <i class="bi bi-tags-fill" style="color:#15803d;"></i>
+                        </div>
+                        <div>
+                            <div class="tile-title">Danh Mục Hàng</div>
+                            <div class="tile-sub">Tạo &amp; sửa danh mục</div>
+                        </div>
+                    </a>
+                </div>
                 <div class="col-6 col-md-3">
                     <a href="{% url 'admin_product_list' %}" class="quick-tile">
                         <div class="tile-icon" style="background:#ede9fe;">
@@ -67,7 +85,7 @@
                         </div>
                         <div>
                             <div class="tile-title">Kho Rau Củ Quả</div>
-                            <div class="tile-sub">Quản lý nông sản & SKU</div>
+                            <div class="tile-sub">Quản lý nông sản &amp; SKU</div>
                         </div>
                     </a>
                 </div>
@@ -83,6 +101,31 @@
                     </a>
                 </div>
                 <div class="col-6 col-md-3">
+                    <a href="{% url 'admin_issue_create' %}" class="quick-tile">
+                        <div class="tile-icon" style="background:#fef3c7;">
+                            <i class="bi bi-box-arrow-up" style="color:#d97706;"></i>
+                        </div>
+                        <div>
+                            <div class="tile-title">Xuất Kho Hàng</div>
+                            <div class="tile-sub">Tạo phiếu xuất kho</div>
+                        </div>
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if is_admin or is_sale %}
+                <div class="col-6 col-md-3">
+                    <a href="{% url 'admin_order_create' %}" class="quick-tile">
+                        <div class="tile-icon" style="background:#dbeafe;">
+                            <i class="bi bi-cart-plus-fill" style="color:#1d4ed8;"></i>
+                        </div>
+                        <div>
+                            <div class="tile-title">Tạo Đơn Hàng</div>
+                            <div class="tile-sub">Bán hàng &amp; thanh toán</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-md-3">
                     <a href="{% url 'admin_order_list' %}?status=PENDING" class="quick-tile">
                         <div class="tile-icon" style="background:#fef9c3;">
                             <i class="bi bi-bell-fill" style="color:#ca8a04;"></i>
@@ -93,6 +136,9 @@
                         </div>
                     </a>
                 </div>
+                {% endif %}
+
+                {% if is_admin %}
                 <div class="col-6 col-md-3">
                     <a href="{% url 'admin_user_management' %}" class="quick-tile">
                         <div class="tile-icon" style="background:#fce7f3;">
@@ -100,10 +146,11 @@
                         </div>
                         <div>
                             <div class="tile-title">Người Dùng</div>
-                            <div class="tile-sub">Phân quyền tài khoản</div>
+                            <div class="tile-sub">Phân quyền 4 vai trò</div>
                         </div>
                     </a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>

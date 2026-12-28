@@ -12,28 +12,45 @@ from decimal import Decimal
 from .models import (
     Brand, PhoneModel, Category, Supplier,
     Product, StockReceipt, StockReceiptItem,
+    StockIssue, StockIssueItem,
     Order, OrderItem, UserProfile
 )
 
 # ========================================================
-# HÀM PHÂN QUYỀN (CHỈ CÓ ADMIN VÀ USER)
+# HÀM PHÂN QUYỀN (4 ROLES: ADMIN, THUKHO, SALE, CUSTOMER)
 # ========================================================
-def is_admin_user(user):
+def get_user_role(user):
     if not user.is_authenticated:
-        return False
-    return user.is_superuser or (hasattr(user, 'profile') and user.profile.role == 'ADMIN')
+        return None
+    if user.is_superuser:
+        return 'ADMIN'
+    if hasattr(user, 'profile'):
+        role = user.profile.role
+        return 'CUSTOMER' if role == 'USER' else role
+    return 'CUSTOMER'
 
-def admin_required(view_func):
-    @wraps(view_func)
-    def _wrapped(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            messages.info(request, "Vui lòng đăng nhập với tài khoản Quản trị viên (Admin)!")
-            return redirect('login')
-        if not is_admin_user(request.user):
-            messages.error(request, "Bạn không có quyền truy cập trang quản trị Admin!")
-            return redirect('home')
-        return view_func(request, *args, **kwargs)
-    return _wrapped
+def is_admin_user(user):
+    return get_user_role(user) == 'ADMIN'
+
+def is_staff_user(user):
+    return get_user_role(user) in ('ADMIN', 'THUKHO', 'SALE')
+
+def role_required(*allowed_roles):
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                messages.info(request, "Vui lòng đăng nhập để tiếp tục!")
+                return redirect('login')
+            role = get_user_role(request.user)
+            if role != 'ADMIN' and role not in allowed_roles:
+                messages.error(request, "Bạn không có quyền truy cập chức năng này!")
+                return redirect('admin_dashboard' if is_staff_user(request.user) else 'home')
+            return view_func(request, *args, **kwargs)
+        return _wrapped
+    return decorator
+
+admin_required = role_required('ADMIN')
 
 
 # ========================================================
@@ -41,7 +58,7 @@ def admin_required(view_func):
 # ========================================================
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('admin_dashboard' if is_admin_user(request.user) else 'home')
+        return redirect('admin_dashboard' if is_staff_user(request.user) else 'home')
 
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -51,12 +68,13 @@ def login_view(request):
         if user is not None:
             login(request, user)
             profile, _ = UserProfile.objects.get_or_create(user=user)
-            
-            if is_admin_user(user):
-                messages.success(request, f"Đăng nhập thành công! Chào mừng Quản trị viên {user.username}.")
+            role = get_user_role(user)
+
+            if role in ('ADMIN', 'THUKHO', 'SALE'):
+                messages.success(request, f"Đăng nhập thành công! Chào mừng {profile.get_role_display()} {user.username}.")
                 return redirect('admin_dashboard')
             else:
-                messages.success(request, f"Đăng nhập thành công! Chúc quý khách mua sắm vui vẻ.")
+                messages.success(request, "Đăng nhập thành công! Chúc quý khách mua sắm vui vẻ.")
                 return redirect('home')
         else:
             messages.error(request, "Tên đăng nhập hoặc mật khẩu không chính xác!")
@@ -85,20 +103,20 @@ def signup_view(request):
         elif User.objects.filter(username=username).exists():
             messages.error(request, f"Tên đăng nhập '{username}' đã được sử dụng!")
         else:
-            # Tạo tài khoản Khách hàng (User)
+            # Tạo tài khoản Khách hàng (Customer)
             user = User.objects.create_user(
                 username=username,
                 password=password,
                 first_name=fullname
             )
             profile, _ = UserProfile.objects.get_or_create(user=user)
-            profile.role = 'USER'
+            profile.role = 'CUSTOMER'
             profile.phone = phone
             profile.address = address
             profile.save()
 
             login(request, user)
-            messages.success(request, f"Đăng ký tài khoản thành công! Bạn có thể chọn sản phẩm và đặt mua ngay.")
+            messages.success(request, "Đăng ký tài khoản thành công! Bạn có thể chọn sản phẩm và đặt mua ngay.")
             return redirect('home')
 
     return render(request, 'inventory/signup.html')
@@ -299,6 +317,9 @@ def checkout_view(request):
         customer_name = request.POST.get('customer_name', '').strip()
         customer_phone = request.POST.get('customer_phone', '').strip()
         shipping_address = request.POST.get('shipping_address', '').strip()
+        payment_method = request.POST.get('payment_method', 'COD').strip()
+        if payment_method not in dict(Order.PAYMENT_METHOD_CHOICES):
+            payment_method = 'COD'
         note = request.POST.get('note', '').strip()
 
         if not customer_name or not customer_phone or not shipping_address:
@@ -314,6 +335,8 @@ def checkout_view(request):
                 customer_phone=customer_phone,
                 shipping_address=shipping_address,
                 status='PENDING',
+                payment_method=payment_method,
+                payment_status='UNPAID',
                 total_amount=total_amount,
                 total_cost=total_cost,
                 profit=profit,
@@ -360,12 +383,31 @@ def my_order_detail(request, pk):
     return render(request, 'shop/my_order_detail.html', {'order': order})
 
 
+@login_required
+def customer_pay_order(request, pk):
+    order = get_object_or_404(Order, pk=pk, customer_user=request.user)
+    if request.method == 'POST':
+        if order.status == 'CANCELLED':
+            messages.error(request, "Không thể thanh toán đơn hàng đã hủy!")
+        elif order.payment_status == 'PAID':
+            messages.info(request, "Đơn hàng này đã được thanh toán trước đó.")
+        else:
+            payment_method = request.POST.get('payment_method', 'TRANSFER')
+            if payment_method in dict(Order.PAYMENT_METHOD_CHOICES):
+                order.payment_method = payment_method
+            order.payment_status = 'PAID'
+            order.paid_at = timezone.now()
+            order.save()
+            messages.success(request, f"Thanh toán thành công cho đơn hàng {order.order_code}!")
+    return redirect('my_order_detail', pk=order.pk)
+
+
 # ========================================================
-# 2. DÀNH CHO QUẢN TRỊ VIÊN (ADMIN PANEL): TOÀN QUYỀN
+# 2. HỆ THỐNG QUẢN TRỊ (ADMIN / THUKHO / SALE)
 # ========================================================
 
 # Dashboard Quản Trị
-@admin_required
+@role_required('ADMIN', 'THUKHO', 'SALE')
 def admin_dashboard(request):
     today = timezone.localdate()
     today_orders = Order.objects.filter(created_at__date=today)
@@ -398,8 +440,48 @@ def admin_dashboard(request):
     })
 
 
-# Quản lý kho sản phẩm (Admin)
-@admin_required
+# Quản lý Danh mục hàng hóa (Thủ kho & Admin)
+@role_required('ADMIN', 'THUKHO')
+def admin_category_list(request):
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'create':
+            name = request.POST.get('name', '').strip()
+            if not name:
+                messages.error(request, "Tên danh mục không được để trống!")
+            elif Category.objects.filter(name__iexact=name).exists():
+                messages.error(request, f"Danh mục '{name}' đã tồn tại!")
+            else:
+                Category.objects.create(name=name)
+                messages.success(request, f"Đã tạo danh mục '{name}' thành công!")
+        elif action == 'edit':
+            cat_id = request.POST.get('category_id')
+            name = request.POST.get('name', '').strip()
+            category = get_object_or_404(Category, id=cat_id)
+            if not name:
+                messages.error(request, "Tên danh mục không được để trống!")
+            elif Category.objects.filter(name__iexact=name).exclude(id=cat_id).exists():
+                messages.error(request, f"Danh mục '{name}' đã tồn tại!")
+            else:
+                category.name = name
+                category.save()
+                messages.success(request, f"Đã cập nhật danh mục thành '{name}'!")
+        elif action == 'delete':
+            cat_id = request.POST.get('category_id')
+            category = get_object_or_404(Category, id=cat_id)
+            if category.products.exists():
+                messages.error(request, f"Không thể xóa danh mục '{category.name}' vì đang có sản phẩm thuộc danh mục này!")
+            else:
+                category.delete()
+                messages.success(request, f"Đã xóa danh mục '{category.name}'!")
+        return redirect('admin_category_list')
+
+    categories = Category.objects.annotate(product_count=Count('products')).order_by('name')
+    return render(request, 'admin_panel/category_list.html', {'categories': categories})
+
+
+# Quản lý kho sản phẩm (Thủ kho & Admin)
+@role_required('ADMIN', 'THUKHO')
 def admin_product_list(request):
     query = request.GET.get('q', '').strip()
     category_id = request.GET.get('category')
@@ -424,7 +506,7 @@ def admin_product_list(request):
     })
 
 
-@admin_required
+@role_required('ADMIN', 'THUKHO')
 def admin_product_create(request):
     categories = Category.objects.all()
     phone_models = PhoneModel.objects.all().select_related('brand')
@@ -461,7 +543,7 @@ def admin_product_create(request):
     })
 
 
-@admin_required
+@role_required('ADMIN', 'THUKHO')
 def admin_product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk)
     categories = Category.objects.all()
@@ -493,14 +575,17 @@ def admin_product_edit(request, pk):
     })
 
 
-# Quản lý đơn hàng đặt mua (Admin duyệt đơn)
-@admin_required
+# Quản lý đơn hàng đặt mua (Sale & Admin: tạo đơn, thanh toán, chuyển trạng thái)
+@role_required('ADMIN', 'SALE')
 def admin_order_list(request):
     status_filter = request.GET.get('status')
+    payment_filter = request.GET.get('payment')
     orders = Order.objects.all().prefetch_related('items__product')
 
     if status_filter:
         orders = orders.filter(status=status_filter)
+    if payment_filter:
+        orders = orders.filter(payment_status=payment_filter)
 
     total_revenue = orders.aggregate(total=Sum('total_amount'))['total'] or 0
     total_profit = orders.aggregate(total=Sum('profit'))['total'] or 0
@@ -510,14 +595,119 @@ def admin_order_list(request):
         'total_revenue': total_revenue,
         'total_profit': total_profit,
         'status_filter': status_filter,
+        'payment_filter': payment_filter,
     })
 
 
-@admin_required
+@role_required('ADMIN', 'SALE')
+@transaction.atomic
+def admin_order_create(request):
+    products = Product.objects.filter(stock_quantity__gt=0).order_by('name')
+    customers = User.objects.filter(profile__role__in=['CUSTOMER', 'USER']).select_related('profile').order_by('username')
+
+    if request.method == 'POST':
+        customer_user_id = request.POST.get('customer_user')
+        customer_name = request.POST.get('customer_name', '').strip() or 'Khách lẻ'
+        customer_phone = request.POST.get('customer_phone', '').strip()
+        shipping_address = request.POST.get('shipping_address', '').strip()
+        payment_method = request.POST.get('payment_method', 'CASH')
+        mark_paid = request.POST.get('mark_paid') == 'on'
+        note = request.POST.get('note', '').strip()
+
+        p_ids = request.POST.getlist('product_ids[]')
+        quantities = request.POST.getlist('quantities[]')
+
+        if not p_ids:
+            messages.error(request, "Vui lòng chọn ít nhất 1 sản phẩm để tạo đơn hàng!")
+            return redirect('admin_order_create')
+
+        if payment_method not in dict(Order.PAYMENT_METHOD_CHOICES):
+            payment_method = 'CASH'
+
+        order_code = f"DH{timezone.now().strftime('%Y%m%d%H%M%S')}"
+        order = Order.objects.create(
+            order_code=order_code,
+            customer_user_id=customer_user_id if customer_user_id else None,
+            customer_name=customer_name,
+            customer_phone=customer_phone,
+            shipping_address=shipping_address,
+            status='CONFIRMED' if mark_paid else 'PENDING',
+            payment_method=payment_method,
+            payment_status='PAID' if mark_paid else 'UNPAID',
+            paid_at=timezone.now() if mark_paid else None,
+            created_by=request.user,
+            note=note,
+        )
+
+        total_amount = Decimal(0)
+        total_cost = Decimal(0)
+        added_count = 0
+
+        for p_id, qty_str in zip(p_ids, quantities):
+            qty = int(qty_str or 0)
+            if qty <= 0:
+                continue
+
+            product = Product.objects.select_for_update().get(id=p_id)
+            if product.stock_quantity < qty:
+                transaction.set_rollback(True)
+                messages.error(request, f"Sản phẩm '{product.name}' chỉ còn {product.stock_quantity} trong kho!")
+                return redirect('admin_order_create')
+
+            product.stock_quantity -= qty
+            product.save()
+
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                quantity=qty,
+                unit_price=product.retail_price,
+                unit_cost=product.cost_price,
+            )
+            total_amount += product.retail_price * qty
+            total_cost += product.cost_price * qty
+            added_count += 1
+
+        if added_count == 0:
+            transaction.set_rollback(True)
+            messages.error(request, "Số lượng sản phẩm phải lớn hơn 0!")
+            return redirect('admin_order_create')
+
+        order.total_amount = total_amount
+        order.total_cost = total_cost
+        order.profit = total_amount - total_cost
+        order.save()
+
+        messages.success(request, f"Đã tạo đơn hàng {order.order_code} thành công!")
+        return redirect('admin_order_detail', pk=order.pk)
+
+    return render(request, 'admin_panel/order_create.html', {
+        'products': products,
+        'customers': customers,
+        'payment_methods': Order.PAYMENT_METHOD_CHOICES,
+    })
+
+
+@role_required('ADMIN', 'SALE')
 @transaction.atomic
 def admin_order_detail(request, pk):
     order = get_object_or_404(Order, pk=pk)
     if request.method == 'POST':
+        action = request.POST.get('action', 'update_status')
+
+        if action == 'update_payment':
+            new_payment_status = request.POST.get('payment_status')
+            new_payment_method = request.POST.get('payment_method')
+            if new_payment_method in dict(Order.PAYMENT_METHOD_CHOICES):
+                order.payment_method = new_payment_method
+            if new_payment_status in dict(Order.PAYMENT_STATUS_CHOICES):
+                order.payment_status = new_payment_status
+                order.paid_at = timezone.now() if new_payment_status == 'PAID' else None
+            order.created_by = request.user
+            order.save()
+            messages.success(request, f"Đã cập nhật thanh toán: {order.get_payment_status_display()} ({order.get_payment_method_display()})!")
+            return redirect('admin_order_detail', pk=order.pk)
+
         new_status = request.POST.get('status')
         if new_status in dict(Order.STATUS_CHOICES):
             old_status = order.status
@@ -538,17 +728,36 @@ def admin_order_detail(request, pk):
             messages.success(request, f"Đã cập nhật trạng thái đơn thành: {order.get_status_display()}!")
             return redirect('admin_order_detail', pk=order.pk)
 
-    return render(request, 'admin_panel/order_detail.html', {'order': order})
+    return render(request, 'admin_panel/order_detail.html', {
+        'order': order,
+        'payment_methods': Order.PAYMENT_METHOD_CHOICES,
+        'payment_statuses': Order.PAYMENT_STATUS_CHOICES,
+    })
 
 
-# Quản lý Nhập kho (Admin)
-@admin_required
+@role_required('ADMIN', 'SALE')
+def admin_order_pay(request, pk):
+    order = get_object_or_404(Order, pk=pk)
+    if request.method == 'POST':
+        if order.status == 'CANCELLED':
+            messages.error(request, "Không thể thanh toán đơn hàng đã hủy!")
+        else:
+            order.payment_status = 'PAID'
+            order.paid_at = timezone.now()
+            order.created_by = request.user
+            order.save()
+            messages.success(request, f"Đơn hàng {order.order_code} đã được xác nhận thanh toán!")
+    return redirect('admin_order_detail', pk=order.pk)
+
+
+# Quản lý Nhập kho (Thủ kho & Admin)
+@role_required('ADMIN', 'THUKHO')
 def admin_receipt_list(request):
     receipts = StockReceipt.objects.all().select_related('supplier', 'created_by')
     return render(request, 'admin_panel/receipt_list.html', {'receipts': receipts})
 
 
-@admin_required
+@role_required('ADMIN', 'THUKHO')
 @transaction.atomic
 def admin_receipt_create(request):
     suppliers = Supplier.objects.all()
@@ -614,7 +823,87 @@ def admin_receipt_create(request):
     })
 
 
-# Quản lý tài khoản (Admin)
+# Quản lý Xuất kho (Thủ kho & Admin)
+@role_required('ADMIN', 'THUKHO')
+def admin_issue_list(request):
+    issues = StockIssue.objects.all().select_related('created_by').prefetch_related('items__product')
+    return render(request, 'admin_panel/issue_list.html', {'issues': issues})
+
+
+@role_required('ADMIN', 'THUKHO')
+@transaction.atomic
+def admin_issue_create(request):
+    products = Product.objects.filter(stock_quantity__gt=0).order_by('name')
+
+    if request.method == 'POST':
+        issue_type = request.POST.get('issue_type', 'SALE')
+        receiver_name = request.POST.get('receiver_name', '').strip()
+        note = request.POST.get('note', '').strip()
+        p_ids = request.POST.getlist('product_ids[]')
+        quantities = request.POST.getlist('quantities[]')
+        export_prices = request.POST.getlist('export_prices[]')
+
+        if not p_ids:
+            messages.error(request, "Vui lòng thêm ít nhất 1 sản phẩm vào phiếu xuất kho!")
+            return redirect('admin_issue_create')
+
+        if issue_type not in dict(StockIssue.ISSUE_TYPE_CHOICES):
+            issue_type = 'SALE'
+
+        issue_code = f"PXK{timezone.now().strftime('%Y%m%d%H%M%S')}"
+        issue = StockIssue.objects.create(
+            issue_code=issue_code,
+            issue_type=issue_type,
+            receiver_name=receiver_name,
+            note=note,
+            created_by=request.user,
+        )
+
+        total_amount = Decimal(0)
+        added_count = 0
+
+        for p_id, qty_str, price_str in zip(p_ids, quantities, export_prices):
+            qty = int(qty_str or 0)
+            price = Decimal(price_str or 0)
+            if qty <= 0:
+                continue
+
+            product = Product.objects.select_for_update().get(id=p_id)
+            if product.stock_quantity < qty:
+                transaction.set_rollback(True)
+                messages.error(request, f"Sản phẩm '{product.name}' chỉ còn {product.stock_quantity} trong kho, không thể xuất {qty}!")
+                return redirect('admin_issue_create')
+
+            product.stock_quantity -= qty
+            product.save()
+
+            StockIssueItem.objects.create(
+                issue=issue,
+                product=product,
+                quantity=qty,
+                export_price=price,
+            )
+            total_amount += (qty * price)
+            added_count += 1
+
+        if added_count == 0:
+            transaction.set_rollback(True)
+            messages.error(request, "Số lượng xuất kho phải lớn hơn 0!")
+            return redirect('admin_issue_create')
+
+        issue.total_amount = total_amount
+        issue.save()
+
+        messages.success(request, f"Đã xuất kho thành công phiếu {issue.issue_code}! Tồn kho đã được cập nhật.")
+        return redirect('admin_issue_list')
+
+    return render(request, 'admin_panel/issue_form.html', {
+        'products': products,
+        'issue_types': StockIssue.ISSUE_TYPE_CHOICES,
+    })
+
+
+# Quản lý tài khoản (Chỉ Admin)
 @admin_required
 def admin_user_management(request):
     users = User.objects.all().select_related('profile').order_by('id')
@@ -622,6 +911,10 @@ def admin_user_management(request):
     if request.method == 'POST':
         user_id = request.POST.get('user_id')
         new_role = request.POST.get('role')
+        if new_role not in dict(UserProfile.ROLE_CHOICES):
+            messages.error(request, "Vai trò không hợp lệ!")
+            return redirect('admin_user_management')
+
         target_user = get_object_or_404(User, id=user_id)
         profile, _ = UserProfile.objects.get_or_create(user=target_user)
         profile.role = new_role
@@ -630,14 +923,21 @@ def admin_user_management(request):
         if new_role == 'ADMIN':
             target_user.is_staff = True
             target_user.is_superuser = True
+        elif new_role in ('THUKHO', 'SALE'):
+            target_user.is_staff = True
+            target_user.is_superuser = False
         else:
+            target_user.is_staff = False
             target_user.is_superuser = False
         target_user.save()
 
         messages.success(request, f"Đã cập nhật quyền của '{target_user.username}' thành: {profile.get_role_display()}!")
         return redirect('admin_user_management')
 
-    return render(request, 'admin_panel/user_management.html', {'users': users})
+    return render(request, 'admin_panel/user_management.html', {
+        'users': users,
+        'role_choices': UserProfile.ROLE_CHOICES,
+    })
 
 
 # Tiện ích tạo dữ liệu mẫu - RAU CỦ QUẢ kiểu Bách Hóa Xanh
