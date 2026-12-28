@@ -107,12 +107,14 @@ WSGI_APPLICATION = 'QuanLi.wsgi.application'
 # Database (Supabase PostgreSQL via DATABASE_URL, fallback to SQLite)
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 if DATABASE_URL:
+    _is_serverless = bool(os.environ.get('VERCEL'))
+    _conn_max_age = 0 if _is_serverless else 600
     try:
         import dj_database_url
         DATABASES = {
             'default': dj_database_url.parse(
                 DATABASE_URL,
-                conn_max_age=600,
+                conn_max_age=_conn_max_age,
                 ssl_require=True,
             )
         }
@@ -126,9 +128,12 @@ if DATABASE_URL:
                 'PASSWORD': _parsed.password or '',
                 'HOST': _parsed.hostname or '',
                 'PORT': str(_parsed.port or 5432),
+                'CONN_MAX_AGE': _conn_max_age,
                 'OPTIONS': {'sslmode': 'require'},
             }
         }
+    if ':6543' in DATABASE_URL or 'pooler.supabase.com' in DATABASE_URL:
+        DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 else:
     DATABASES = {
         'default': {
